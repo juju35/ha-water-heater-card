@@ -378,6 +378,35 @@ test("editors: defaults stay out of the YAML, every field has a label", () => {
   }
 });
 
+test("editors: schema and labels set again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const tables = [wh.WH_I18N, wh.RC_I18N];
+  const saved = tables.map((t) => ({ ...t.fr }));
+  for (const t of tables) for (const k of Object.keys(t.fr)) t.fr[k] = t.en[k];
+  try {
+    const ed = new (wh.customElements.get("water-heater-card-editor"))();
+    ed.appendChild = () => {};
+    const config = { type: "custom:water-heater-card", ...HEATER, language: "fr" };
+    ed.setConfig(config);
+    ed.hass = makeHass();
+    const form = ed._form;
+    const [schema, label] = [form.schema, form.computeLabel];
+    assert.equal(label({ name: "show_title" }), wh.RC_I18N.en.ed_show_title);
+    tables.forEach((t, i) => {
+      Object.assign(t.fr, saved[i]);
+    });
+    // The redraw the translations loader asks for once the file is in: the same config object.
+    ed.setConfig(config);
+    assert.notEqual(form.schema, schema);
+    assert.notEqual(form.computeLabel, label);
+    assert.equal(form.computeLabel({ name: "show_title" }), saved[1].ed_show_title);
+  } finally {
+    tables.forEach((t, i) => {
+      Object.assign(t.fr, saved[i]);
+    });
+  }
+});
+
 test("translations: every language has every key of English, with the same placeholders", () => {
   const LANGS = ["en", "fr", "de", "es", "sr", "sr-Latn", "it", "nl", "pt", "pl", "ro", "da", "sv", "bg", "ru", "uk", "hu", "sk", "cs", "sl", "lv", "el"];
   const vars = (s) => s.match(/\{\w+\}/g)?.sort() ?? [];

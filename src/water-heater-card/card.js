@@ -710,7 +710,7 @@ export class WaterHeaterCard extends RcCard {
     .err { margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: var(--rc-alert);
            background: color-mix(in srgb, var(--rc-alert) 12%, transparent); }
     .grid { margin-top: 10px; gap: 8px; }
-    .xt { min-width: 0; border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+    .xt { min-width: 0; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
           background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .xh { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--c); }
     .xh svg { flex: none; width: 15px; height: 15px; }
@@ -724,27 +724,29 @@ export class WaterHeaterCard extends RcCard {
     .xs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
     .pb, .gb, .seg button, .mseg button { all: unset; box-sizing: border-box; cursor: pointer; }
-    .pb { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 500;
-          color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--c) 15%, transparent); }
-    .pb:hover { background: color-mix(in srgb, var(--c) 24%, transparent); }
-    .mseg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 999px; background: var(--secondary-background-color, rgba(127,127,127,.1)); }
-    .mseg button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
-                   color: var(--primary-text-color); }
-    .mseg button:hover:not(.on) { background: color-mix(in srgb, var(--c) 10%, transparent); }
-    .mseg button.on, .gb.on { color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--c) 16%, transparent); }
-    /* Away or off, the accent is grey: the active mode is marked by its background and weight, not dimmed. */
-    .lvl-away .mseg button.on, .lvl-off .mseg button.on { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); font-weight: 700; }
+    /* No filled button (ha-* charter): an outline on a see-through face, the same height as before (border-box); the
+       main action (heat now) and the active mode show by an accent outline, an accent icon and an accent text. */
+    .pb, .gb, .mseg button { display: inline-flex; align-items: center; min-height: 40px; border-radius: 18px; font-size: 13px; font-weight: 500;
+          border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); background: transparent; color: var(--primary-text-color); }
+    .pb { gap: 8px; padding: 0 15px; }
+    .pb:hover, .gb:hover, .mseg button:hover:not(.on) { background: color-mix(in srgb, var(--c) 8%, transparent); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+    .pb, .mseg button.on, .gb.on { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); }
+    .pb svg, .mseg button.on svg, .gb.on svg { color: var(--c); }
+    .mseg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .mseg button { gap: 6px; padding: 0 11px; }
+    /* Away or off, the accent is grey: the active mode is marked by its outline and weight, not dimmed. */
+    .lvl-away .mseg button.on, .lvl-off .mseg button.on { color: var(--primary-text-color); border-color: color-mix(in srgb, var(--primary-text-color) 45%, transparent); font-weight: 700; }
     .mseg svg { width: 15px; height: 15px; }
-    .gb { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
-          color: var(--primary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.1)); }
+    .gb { gap: 7px; padding: 0 13px; }
     .pb svg, .gb svg { width: 17px; height: 17px; }
-    .seg { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; margin-left: auto; border-radius: 999px; background: var(--secondary-background-color, rgba(127,127,127,.1)); }
-    .seg button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; color: var(--primary-text-color); }
-    .seg button:hover:not([disabled]) { background: color-mix(in srgb, var(--c) 15%, transparent); }
+    .seg { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1px; margin-left: auto; border-radius: 999px; box-sizing: border-box;
+           border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); background: transparent; }
+    .seg button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; color: var(--primary-text-color); background: transparent; }
+    .seg button:hover:not([disabled]) { background: color-mix(in srgb, var(--c) 8%, transparent); }
     .seg button[disabled] { opacity: .35; cursor: default; }
     .seg b { min-width: 52px; text-align: center; font-size: 14px; font-weight: 500; }
     .pb:focus-visible, .gb:focus-visible, .seg button:focus-visible, .mseg button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    .none { margin-top: 10px; padding: 12px; border-radius: 12px; font-size: 13px; color: var(--secondary-text-color);
+    .none { margin-top: 10px; padding: 12px; border-radius: 10px; font-size: 13px; color: var(--secondary-text-color);
             background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .sl { display: none; margin-top: 6px; font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color, #212121)); }
     @container (max-width: 360px) { .glass { display: none; } .sl { display: block; } }
@@ -834,7 +836,7 @@ export class WaterHeaterCard extends RcCard {
     /* The readings under the banner: the showers left and their drops, then the litres at 40 °C and the note. */
     :host { --wh-drop-off: rgba(127,127,127,.25); }
     .sc.shw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px;
-              border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+              border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .sb { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
     .sb b { font-size: 24px; font-weight: 500; line-height: 1.1; color: var(--primary-text-color); white-space: nowrap; }
     .sb span { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -848,13 +850,15 @@ export class WaterHeaterCard extends RcCard {
     .csh { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; margin-top: 14px; }
     .cst { font-size: 14px; font-weight: 500; color: var(--primary-text-color); }
     .cxs { font-size: 12px; color: var(--secondary-text-color); }
-    .pseg button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; min-height: 36px; padding: 0 11px;
-                   border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--primary-text-color); }
-    .pseg button:hover:not(.on) { background: color-mix(in srgb, var(--c) 10%, transparent); }
-    .pseg button.on { color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--c) 16%, transparent); }
+    /* The period tabs: grey text without an outline, the active one underlined (no filled pill). */
+    .pseg { gap: 2px; }
+    .pseg button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px;
+                   border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: 13px; font-weight: 500; color: var(--secondary-text-color); }
+    .pseg button:hover:not(.on) { color: var(--primary-text-color); background: transparent; }
+    .pseg button.on { color: var(--primary-text-color); border-bottom-color: var(--c); background: transparent; }
     .pseg button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .cwait { text-align: center; }
-    .cpm { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+    .cpm { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
            background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .cpm b { font-size: 26px; font-weight: 500; line-height: 1.15; color: var(--primary-text-color); white-space: nowrap; }
     .cpm span { font-size: 13px; color: var(--secondary-text-color); }
