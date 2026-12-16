@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 - 2026-12-16
+
+### Features
+- Optional peak and off-peak prices weight daily electricity costs by consumption at each tariff across all periods (#35).
+
 ## 1.4.8 - 2026-12-12
 
 ### Fixes

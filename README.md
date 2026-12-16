@@ -173,6 +173,7 @@ entities:
 | `tariff` | string | | An off-peak / peak sensor, shown in a tile and behind the heating strip (off-peak: `on` for a binary sensor, else a state named *HC*, *off-peak*, *heures creuses*, *low*, *night*…) |
 | `energy_meter` | string | | Both: the tank's own electricity meter (kWh, `total_increasing` with long-term statistics) — turns on the cost section |
 | `water_meter` | string | | Both: the hot water meter (m³ or L, `total_increasing` with long-term statistics) — turns on the cost section |
+| `energy_price_peak`, `energy_price_off_peak` | number | | YAML: set both prices per kWh with `tariff` and `energy_meter`. Daily kWh are weighted by meter increases at each rate in recorded history. Keep history for the comparison period too. Days without usable history use a recorded daily price or fixed `energy_price`. Without either, the period shows kWh only. |
 | `energy_price` | number | | Both: the electricity price per kWh |
 | `energy_price_entity` | string | | Both: an entity holding the electricity price per kWh (dynamic: each day at its daily mean when it has statistics), when `energy_price` is not set |
 | `water_price` | number | | Both: the cold water price per m³ |

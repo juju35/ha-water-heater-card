@@ -433,7 +433,7 @@ export class WaterHeaterCard extends RcCard {
     const src = this._stripOn() ? this._heatSource(m) : null;
     // A PV-routed tank's grid / solar meters: they tell which heating outside the off-peak hours was solar.
     const split = src && c.tariff && m.ids.energy_solar && m.ids.energy_grid ? [m.ids.energy_solar, m.ids.energy_grid] : null;
-    const key = JSON.stringify([this._periodNow(), now.toDateString(), c.energy_meter, c.water_meter, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split]);
+    const key = JSON.stringify([this._periodNow(), now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split]);
     if (this._loading || (key === this._loadKey && Date.now() - this._loadedAt < WH_REFRESH)) return;
     this._loading = true;
     this._loadKey = key;
@@ -449,6 +449,56 @@ export class WaterHeaterCard extends RcCard {
         this._loadSeq = (this._loadSeq || 0) + 1;
         this._render();
       });
+  }
+
+  _dualRate() {
+    const c = this._config;
+    return c.energy_meter && c.tariff && [c.energy_price_peak, c.energy_price_off_peak].every((v) => Number.isFinite(v) && v >= 0);
+  }
+
+  // Price each positive meter increment at the tariff immediately before its timestamp.
+  // Keep the recorder's kWh totals and use history only for the share at each rate.
+  async _splitPrices(days, prev, now) {
+    const c = this._config;
+    const history = await this._hass.callWS({
+      type: "history/history_during_period",
+      start_time: prev.toISOString(),
+      end_time: now.toISOString(),
+      entity_ids: [c.energy_meter, c.tariff],
+      minimal_response: true,
+      no_attributes: true,
+      significant_changes_only: false,
+    });
+    const rates = history?.[c.tariff] || [];
+    const stamp = (r) => (r.lu ?? r.lc) * 1000;
+    const shares = new Map();
+    const starts = [...days.keys()].sort((a, b) => a - b);
+    let day = -1;
+    let rate = -1;
+    let last = null;
+    for (const r of history?.[c.energy_meter] || []) {
+      const t = stamp(r);
+      const value = Number.parseFloat(r.s);
+      if (!Number.isFinite(value)) continue;
+      const delta = last == null ? 0 : value >= last ? value - last : value;
+      last = value;
+      if (delta <= 0) continue;
+      while (day + 1 < starts.length && starts[day + 1] <= t) day++;
+      while (rate + 1 < rates.length && stamp(rates[rate + 1]) < t) rate++;
+      if (day < 0) continue;
+      const start = starts[day];
+      const share = shares.get(start) || { total: 0, off: 0, missing: false };
+      const state = rates[rate]?.s;
+      if (!state || state === "unknown" || state === "unavailable") share.missing = true;
+      else if (whOffPeak(c.tariff, state)) share.off += delta;
+      share.total += delta;
+      shares.set(start, share);
+    }
+    for (const [t, share] of shares) {
+      if (share.missing) continue;
+      const fraction = share.off / share.total;
+      days.get(t).pe = fraction * c.energy_price_off_peak + (1 - fraction) * c.energy_price_peak;
+    }
   }
 
   // The meters' daily changes (kWh, m³) and the prices' daily means, over this period and the one before.
@@ -482,6 +532,7 @@ export class WaterHeaterCard extends RcCard {
     put(c.water_meter, "w", "change");
     put(pe, "pe", "mean");
     put(pw, "pw", "mean");
+    if (this._dualRate()) await this._splitPrices(days, prev, now).catch(() => {});
     const rows = [...days.values()];
     return { period, cur: rows.filter((r) => r.t >= start.getTime()), prev: rows.filter((r) => r.t < start.getTime()) };
   }
@@ -549,11 +600,15 @@ export class WaterHeaterCard extends RcCard {
     const head = `<div class="csh"><span class="cst">${rcEsc(this._t("cost"))}</span><span class="mseg pseg" role="group" aria-label="${rcEsc(this._t("cost"))}">${tabs}</span></div>`;
     const d = this._cost;
     if (!d || d.period !== p) return `${head}<div class="none cwait">…</div>`;
-    const pe = this._price(c.energy_price, c.energy_price_entity);
+    const priceFor = (rows) => {
+      if (!this._dualRate()) return this._price(c.energy_price, c.energy_price_entity);
+      return rows.some((r) => r.e > 0 && r.pe == null) ? this._price(c.energy_price) : 0;
+    };
+    const pe = priceFor(d.cur);
     const pw = this._price(c.water_price, c.water_price_entity);
     const cur = whTally(d.cur, pe, pw);
     if (!cur.days) return `${head}<div class="none">${rcEsc(this._t("no_data"))}</div>`;
-    const prev = whTally(d.prev, pe, pw);
+    const prev = whTally(d.prev, priceFor(d.prev), pw);
     let big = "";
     if (cur.perM3 != null) {
       const delta = prev.perM3 ? (cur.perM3 - prev.perM3) / prev.perM3 : null;
