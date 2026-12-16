@@ -588,3 +588,20 @@ test("cost helpers: periods, off-peak states, peak parts, tally without prices",
   const dyn = wh.whTally([{ e: 1, w: 0.1, pe: 0.3 }, { e: 1, w: 0.1 }], 0.2, 4);
   assert.equal(Math.round(dyn.eCost * 100) / 100, 0.5, "each day at its own mean price, else the price now");
 });
+
+test("tariff history prices only new kWh, including after a meter reset", async () => {
+  const h = costHass();
+  const day = new Date().setHours(0, 0, 0, 0);
+  const point = (s, n) => ({ s, lu: day / 1000 + n });
+  h.callWS = async (m) => m.type.startsWith("recorder")
+    ? { "sensor.tank_energy": [{ start: day, change: 5.835 }] }
+    : { "sensor.tariff": [point("HC", 0), point("HP", 2)], "sensor.tank_energy": [point("10", 0), point("15.835", 1), point("15.835", 3)] };
+  const card = make("water-heater-card", { ...COST, show_timeline: false, energy_price: undefined, energy_price_peak: 0.17364, energy_price_off_peak: 0.138024 }, h);
+  await card._load;
+  assert.equal(card._cost.cur[0].pe, 0.138024);
+  assert.match(card.shadowRoot.innerHTML, /0[.,]81/);
+  const rows = new Map([[day, {}]]);
+  h.callWS = async () => ({ "sensor.tariff": [point("HC", 0), point("HP", 2)], "sensor.tank_energy": [point("10", 0), point("12", 2), point("0", 3), point("2", 4)] });
+  await card._splitPrices(rows, new Date(day), new Date());
+  assert.equal(rows.get(day).pe, (0.138024 + 0.17364) / 2);
+});
