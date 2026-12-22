@@ -217,7 +217,7 @@ test("no water heater: a message; no reading: a grey tank; a long error is cut i
   delete bare.states["water_heater.explorer"].attributes.current_temperature;
   const grey = make("water-heater-card", HEATER, bare);
   assert.equal(grey._items.share, null);
-  assert.match(grey.shadowRoot.innerHTML, /stop-color="#e3e7ec"/);
+  assert.match(grey.shadowRoot.innerHTML, /height="58" fill="#d5dae1"/);
   const error = makeHass({ error: "E21 · Upper temperature probe fault, call the installer" });
   const long = make("water-heater-card", { ...HEATER, illustration: false }, error);
   assert.match(long.shadowRoot.innerHTML, /<text[^>]*>E21 · Upper temperature pro…<\/text>/);
@@ -244,7 +244,7 @@ test("a cumulus on a relay: the probe, the plug's power, heat now / stop", () =>
   const html = card.shadowRoot.innerHTML;
   assert.match(html, /2.4<small>kW/);
   assert.match(html, /Tariff[\s\S]*Off-peak/);
-  assert.doesNotMatch(html, /animateTransform/, "no heat pump");
+  assert.doesNotMatch(html, /type="rotate"/, "no heat pump");
   assert.match(html, /Stop/);
   click(card, ".act-relay");
   assert.deepEqual(json(h.calls), [["switch", "turn_off", { entity_id: "switch.cumulus" }]]);
@@ -278,15 +278,14 @@ test("a PV-routed tank: a power sensor as entity, read-only, today's energy spli
   assert.doesNotMatch(html, /act-relay|Heat now/);
   assert.match(html, /1.8<small>kW/);
   assert.match(html, /Today[\s\S]*2.4<small>kWh<\/small><\/span><span class="xs"><svg[^>]*>[\s\S]*?<\/svg><span>35% solar/);
-  // Its solar panel in the illustration: by day, the sun turns and the current runs along the cable while it heats.
+  // Its solar panel in the illustration: by day, the sun and the current running to the tank while it heats.
   assert.equal(m.solar, true);
-  assert.match(html, /<g class="pv">[\s\S]*stroke-dasharray="4 4"[\s\S]*stroke-dashoffset/);
-  assert.match(html, /<g class="pv">[\s\S]*type="rotate" from="0 38 30"/);
+  assert.match(html, /<g class="pv">[\s\S]*stroke-dasharray="\.1 5"[\s\S]*stroke-dashoffset/);
   // By night the moon, and no current: the off-peak forcing comes from the grid.
   const night = make("water-heater-card", config, { ...h, states: { ...h.states, "sun.sun": st("sun.sun", "below_horizon") } });
   assert.equal(night._items.night, true);
-  assert.doesNotMatch(night.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, ""), /stroke-dashoffset|from="0 38 30"/);
-  assert.match(night.shadowRoot.innerHTML, /<g class="pv"><circle cx="38" cy="30" r="9"/);
+  assert.doesNotMatch(night.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, ""), /stroke-dashoffset/);
+  assert.match(night.shadowRoot.innerHTML, /<g class="pv">[\s\S]*fill="#f1ecd2"/);
   // No panel for a water heater that is not PV-routed.
   assert.doesNotMatch(make("water-heater-card", HEATER).shadowRoot.innerHTML, /class="pv"/);
   // Below the 50 W rule, the tank is ready; only one half of the split still gives a share.
