@@ -1,6 +1,6 @@
 // ── Card ─────────────────────────────────────────────────────────────────────
 import { WH_ACCENTS, WH_DROP, WH_ICONS, whScene } from "./core.js";
-import { WH_ROOM_CX, WH_SVG, whIcon, whModeIcon, whPlacePill, whRoom } from "./banner.js";
+import { WH_SVG, fitScene, whBannerScene, whIcon, whModeIcon, whPlacePill } from "./banner.js";
 
 export class WaterHeaterCard extends RcCard {
   static tag = "water-heater-card";
@@ -178,16 +178,23 @@ export class WaterHeaterCard extends RcCard {
   }
 
   // The illustrated header: the badge (the state's icon, in the state's colour), the title and `sub` on the room's wall
-  // at the left, the tank in its utility corner at the right, a 10 px concrete floor strip edge to edge. `ring`: the
+  // at the left, the bathroom and its tank at the right, a 10 px tiled floor strip edge to edge. `ring`: the
   // mini card's share of hot water around the badge.
-  _banner(m, sub, night, scene, ring = "", cx = WH_ROOM_CX, pill = "") {
+  _banner(m, sub, night, scene, ring = "", pill = "") {
     const c = this._config;
     const nav = c.navigation_path;
-    const moving = scene && this._animate() && (m.state === "heating" || m.state === "boost");
-    // The mini card's expand / collapse button sits at the banner's top right corner: the tank and its pipes step
-    // aside, clear of it.
-    const dx = this._addZoom && c.zoom ? 24 : 0;
-    const tank = scene ? whScene({ ...scene, share: m.share, dark: night, uid: this._id(), animate: this._animate(), bare: { cx: cx - dx } }) : "";
+    const place = scene
+      ? whBannerScene({
+          ...scene,
+          night,
+          moon: scene.night,
+          share: m.share,
+          temp: String(scene.temp || "").replace(/\s*°[CF]?$/, "°"),
+          label: [scene.temp, scene.big && `${scene.big} ${scene.label}`, scene.note].filter(Boolean).join(" · "),
+          uid: this._id(),
+          animate: this._animate(),
+        })
+      : "";
     // The status pill right after the title (on its own line under the subtitle when it does not fit there).
     const chip = pill ? `<span class="bpill" title="${rcEsc(m.raw || pill)}" aria-label="${rcEsc(pill)}"><span class="bdot"></span><span class="bpt">${rcEsc(pill)}</span></span>` : "";
     return `
@@ -196,7 +203,7 @@ export class WaterHeaterCard extends RcCard {
           <div class="badge">${ring}<ha-icon icon="${m.none ? "mdi:water-boiler" : WH_ICONS[m.state]}"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(m.name)}</div>${chip}</div>${sub}</div>
         </div>
-        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice">${whRoom(night, moving, !m.solar, dx)}${tank}</svg>
+        <svg class="room" viewBox="200 0 230 80" preserveAspectRatio="xMaxYMax slice">${place}</svg>
         <div class="ground"></div>
       </div>`;
   }
@@ -207,6 +214,7 @@ export class WaterHeaterCard extends RcCard {
       const banner = row.closest(".banner");
       whPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+    fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .r)", 0.55);
   }
 
   connectedCallback() {
@@ -359,7 +367,6 @@ export class WaterHeaterCard extends RcCard {
           night,
           m.none ? null : scene,
           "",
-          WH_ROOM_CX,
           m.none ? "" : this._t(`st_${m.state}`),
         )
       : `
@@ -812,9 +819,10 @@ export class WaterHeaterCard extends RcCard {
     }
     /* Illustrated header (banner): 90 px, edge to edge, the title on the utility room's wall, the tank at the right,
        a 10 px concrete strip at the bottom. The badge's icon is in the state's colour, grey when idle, by day and night. */
-    .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden; background: #f4f1ec;
+    .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
+              background: repeating-linear-gradient(rgba(255,255,255,.75) 0 1px, transparent 1px 8px), conic-gradient(at 1px 8px, transparent 75%, rgba(255,255,255,.75) 0) 0 0 / 20px 16px, conic-gradient(at 1px 8px, transparent 75%, rgba(255,255,255,.75) 0) 10px 8px / 20px 16px, linear-gradient(#e6f5f8, #c6e4eb);
               --bt: #0d2a45; --bs: #3b5b78; --ic: color-mix(in srgb, var(--c) 85%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: #2c3034; --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
+    .banner.night { background: repeating-linear-gradient(rgba(0,0,0,.16) 0 1px, transparent 1px 8px), conic-gradient(at 1px 8px, transparent 75%, rgba(0,0,0,.16) 0) 0 0 / 20px 16px, conic-gradient(at 1px 8px, transparent 75%, rgba(0,0,0,.16) 0) 10px 8px / 20px 16px, linear-gradient(#20363f, #2d4a55); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
     .lvl-away .banner, .lvl-off .banner, .lvl-offline .banner { --ic: #6b7680; }
     .lvl-away .banner.night, .lvl-off .banner.night, .lvl-offline .banner.night { --ic: #a7b0b8; }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
@@ -823,11 +831,14 @@ export class WaterHeaterCard extends RcCard {
     .banner.night .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
     .banner .title { color: var(--bt); }
     .banner .subt { color: var(--bs); font-size: 13px; }
-    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
+    /* --sw is the width the text leaves the picture, which fades in after it; --sk its scale. */
+    .banner .room { position: absolute; right: 0; bottom: 10px; width: calc(230px * var(--sk, 1)); height: calc(80px * var(--sk, 1)); overflow: hidden;
+                    -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); }
+    .banner:has(.zoom) .room { right: 26px; --sf2: 14px; }
     .banner .pl { stroke-dasharray: 4 26; animation: wh-pl 1.4s linear infinite; }
     @keyframes wh-pl { to { stroke-dashoffset: -30; } }
-    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #9aa1a9; box-shadow: inset 0 2px 0 #b5bbc2; }
-    .banner.night .ground { background: #1f2329; box-shadow: inset 0 2px 0 #3a4048; }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(#a3afb9, #a3afb9) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #aeb9c2 0 1px, #cbd3da 1px 20px); }
+    .banner.night .ground { background: linear-gradient(#5a6574, #5a6574) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(90deg, #333d4a 0 1px, #434e5c 1px 20px); }
     /* The mini card's expand / collapse button: 24 px, frosted, 5 px from the banner's top right corner. */
     .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #33506b;
                     background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
@@ -871,13 +882,11 @@ export class WaterHeaterCard extends RcCard {
     /* The mini card: the banner alone, its readings as chips on the wall. */
     ha-card.bn { padding: 0; }
     ha-card.bn > .banner { margin: 0; --sw: min(200px, 46%); }
-    /* Narrower cards: the utility corner is drawn smaller (75 %, 62 %, then 50 % of its height, its left part cropped),
-       so that the text keeps room for the whole title and the pill's label; the tank stays whole, day and night. */
-    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; --sk: .75; } }
-    /* At 75 % the cold water pipe climbs close to the expand button: the corner steps a little further aside. */
-    @container (min-width: 341px) and (max-width: 420px) { .banner:has(.zoom) .room { right: 12px; } }
-    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .62; } }
-    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .5; } }
+    /* Narrower cards: the bathroom is drawn smaller (75 %, then 55 % of its height), so that the text keeps room for the
+       whole title and the pill's label; the tank stays whole, day and night. */
+    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; } }
+    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .75; } }
+    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .55; } }
     /* The chips that do not fit wrap to a second line, hidden: never a chip cut to "R…". */
     .banner .rs { display: flex; flex-wrap: wrap; gap: 4px; height: 20px; margin: 3px 0 0 -2px; min-width: 0; overflow: hidden; }
     .banner .r { flex: none; line-height: 20px; padding: 0 7px; color: var(--bt); background: rgba(255,255,255,.62); }
@@ -886,8 +895,6 @@ export class WaterHeaterCard extends RcCard {
     .banner.night .r.pill { color: color-mix(in srgb, var(--c) 45%, #fff); background: rgba(10,20,40,.55); }
     .banner .ringb { position: absolute; inset: 0; }
     @media (prefers-reduced-motion: reduce) { .banner .pl { animation: none; } }
-    /* A narrow card crops the room from the left: the washing machine goes rather than be cut in half. */
-    @container (max-width: 360px) { .banner .wm { display: none; } }
     /* The readings under the banner: the showers left and their drops, then the litres at 40 °C and the note. */
     :host { --wh-drop-off: rgba(127,127,127,.25); }
     .sc.shw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px;

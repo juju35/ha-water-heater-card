@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn, day and night: a tiled bathroom with its bath, its mirror and the tank under its pipes; a heat pump water heater shows its outdoor unit, a PV-routed one its solar panel at the window.
+- The tank keeps its readings: the hot water above the cold at the share of hot water, the temperature, the bubbles and the pulsing pipe while it heats; the bath is full of foam while there is hot water.
+- The picture fades in right of the text, whatever the length of the title and the width of the card.
+
 ## 1.5.0 - 2026-12-16
 
 ### Features

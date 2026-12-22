@@ -23,9 +23,7 @@ export const WH_DROP = "M12 3c-3.5 4.5-6 7.6-6 10.5a6 6 0 0 0 12 0C18 10.6 15.5 
 // The illustration: the wall and the floor, the tank on its feet with its two pipes, the heat pump on top (when it has
 // one), the water inside, hot above cold, the boundary at the share of hot water; bubbles rise and the element glows while
 // it heats. Beside it, a glass panel with the showers left, the litres at 40 °C and a note.
-// `bare`: the tank alone (no wall, floor, panel nor level), as a nested <svg> placed in the banner's 200 × 80 room,
-// standing on its floor with its centre at `bare.cx`.
-export const whScene = ({ state, dark, uid, share, temp, big, label, drops, litres, note, heatPump, solar, night, animate, bare }) => {
+export const whScene = ({ state, dark, uid, share, temp, big, label, drops, litres, note, heatPump, solar, night, animate }) => {
   const acc = WH_ACCENTS[state];
   const heats = state === "heating" || state === "boost";
   const moving = animate && heats;
@@ -122,18 +120,10 @@ export const whScene = ({ state, dark, uid, share, temp, big, label, drops, litr
       ? `<text class="glass" x="214" y="104" font-family="Roboto,sans-serif" font-size="13" font-weight="500" fill="${ink}">${rcEsc(whClip(note, 28))}</text>`
       : "";
   const level = share != null ? `<path d="M${x + w + 4} ${lvl} h10" stroke="${mut}" stroke-width="1.2"/><text x="${x + w + 18}" y="${lvl + 4}" font-family="Roboto,sans-serif" font-size="11" font-weight="500" fill="${mut}">${Math.round(share * 100)} %</text>` : "";
-  const tempY = s > 0.25 ? iy + Math.min((ih * s) / 2 + (bare ? 7 : 5), ih * s - 3) : iy + 18;
+  const tempY = s > 0.25 ? iy + Math.min((ih * s) / 2 + 5, ih * s - 3) : iy + 18;
   const aria = `role="img" aria-label="${rcEsc([temp, big && `${big} ${label}`, note].filter(Boolean).join(" · "))}"`;
-  // The banner's tank: cropped to the tank (and its heat pump or solar panel), 78 high, its feet on the room's floor.
-  const open = (() => {
-    if (!bare) return `<svg class="scene" viewBox="0 0 430 200" ${aria}>`;
-    const [vx, vy, vr, vb] = [solar ? 8 : 64, solar ? 14 : heatPump ? y - 40 : y - 4, 170, 174];
-    const k = 78 / (vb - vy);
-    const px = (bare.cx - (cx - vx) * k).toFixed(1);
-    return `<svg class="tank" x="${px}" y="2" width="${((vr - vx) * k).toFixed(1)}" height="78" viewBox="${vx} ${vy} ${vr - vx} ${vb - vy}" overflow="visible" ${aria}>`;
-  })();
   return `
-  ${open}
+  <svg class="scene" viewBox="0 0 430 200" ${aria}>
     <defs>
       <linearGradient id="w${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W[0]}"/><stop offset="1" stop-color="${W[1]}"/></linearGradient>
       <linearGradient id="f${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W[1]}"/><stop offset="1" stop-color="${W[2]}"/></linearGradient>
@@ -147,13 +137,9 @@ export const whScene = ({ state, dark, uid, share, temp, big, label, drops, litr
       <filter id="bl${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
       <filter id="ds${uid}" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="${dark ? 0.4 : 0.12}"/></filter>
     </defs>
-    ${
-      bare
-        ? ""
-        : `<rect width="430" height="200" fill="url(#w${uid})"/>
+    <rect width="430" height="200" fill="url(#w${uid})"/>
     <rect y="170" width="430" height="30" fill="url(#f${uid})"/>
-    <rect y="170" width="430" height="1" fill="#fff" opacity="${dark ? 0.06 : 0.7}"/>`
-    }
+    <rect y="170" width="430" height="1" fill="#fff" opacity="${dark ? 0.06 : 0.7}"/>
     ${heats ? `<circle cx="${cx}" cy="${y + h / 2}" r="78" fill="url(#halo${uid})"/>` : ""}
     <ellipse cx="${cx}" cy="172" rx="50" ry="5" fill="url(#sh${uid})"/>
     ${pv}
@@ -166,9 +152,9 @@ export const whScene = ({ state, dark, uid, share, temp, big, label, drops, litr
       <rect x="${ix + 8}" y="${iy + 8}" width="9" height="${ih - 16}" rx="4.5" fill="url(#hl${uid})" opacity=".8"/>
       <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" rx="${iw / 2}" ry="14" fill="none" stroke="#000" stroke-opacity=".08"/>
     </g>
-    ${bare ? "" : level}
-    ${temp ? `<text x="${cx}" y="${tempY}" text-anchor="middle" font-family="Roboto,sans-serif" font-size="${bare ? 22 : 17}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.45)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${rcEsc(temp)}</text>` : ""}
-    ${bare ? "" : panel}
+    ${level}
+    ${temp ? `<text x="${cx}" y="${tempY}" text-anchor="middle" font-family="Roboto,sans-serif" font-size="17" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.45)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${rcEsc(temp)}</text>` : ""}
+    ${panel}
   </svg>`;
 };
 

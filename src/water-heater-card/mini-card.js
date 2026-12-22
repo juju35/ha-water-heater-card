@@ -2,7 +2,6 @@
 // The water heater on two lines: a ring with the share of hot water as the badge, the title, then the key readings as
 // pills; the zoom button opens the full card in place.
 import { WH_ICONS } from "./core.js";
-import { WH_ROOM_CX } from "./banner.js";
 import { WaterHeaterCard } from "./card.js";
 import { WH_HELPERS, whSchema } from "./editor.js";
 import { rcMorph } from "../shared/in-place-redraw.js";
@@ -57,7 +56,7 @@ export class WaterHeaterMiniCard extends rcMini(
     if (banner) {
       const c = this._config;
       rcMorph(this.shadowRoot, `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-        <ha-card class="lvl-${m.state} bn">${this._banner(m, rest ? `<div class="rs">${rest}</div>` : "", night, scene, ring(""), WH_ROOM_CX, state)}</ha-card>`);
+        <ha-card class="lvl-${m.state} bn">${this._banner(m, rest ? `<div class="rs">${rest}</div>` : "", night, scene, ring(""), state)}</ha-card>`);
       this._rewire();
       const root = this.shadowRoot;
       if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path, this._on);
