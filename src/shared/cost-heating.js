@@ -6,6 +6,8 @@ import { whNorm } from "./water-heater.js";
 export const WH_PERIODS = ["day", "week", "month", "year"];
 // How often the statistics and the history are read again (ms).
 export const WH_REFRESH = 5 * 60 * 1000;
+// The points of the 24 h temperature curve.
+export const WH_CURVE = 96;
 // How long after a heating span a meter can still count its energy: it is read a little after the power.
 export const WH_METER_LAG = 2 * 60 * 1000;
 // A day with less hot water than this (m³, 1 L) is a standby day: its energy only kept the water hot.

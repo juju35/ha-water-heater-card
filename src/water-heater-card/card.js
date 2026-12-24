@@ -25,8 +25,9 @@ export class WaterHeaterCard extends RcCard {
     return (this._config?.show_scene === false ? 3 : 6) + (this._costOn() ? 3 : 0) + (this._stripOn() ? 1 : 0);
   }
 
+  // As many columns as tiles, so that two of them share the row rather than leave a hole.
   _cols() {
-    return 3;
+    return this._items && !this._items.none ? Math.max(1, this._tileList(this._items).length) : 3;
   }
 
   // The water heater: `entity`, else the water_heater (or the relay) of `device`, else the first of the home.
@@ -81,6 +82,9 @@ export class WaterHeaterCard extends RcCard {
     // Numbers, even when an integration sends them as text ("55"): "55" + 1 must not become 551.
     const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
     const temp = c.temperature || !wh ? whNum(probe) : (num(a.current_temperature) ?? whNum(probe));
+    // Where the temperature shown comes from (its 24 h curve), and what a tap on it opens: the sensor when there is one.
+    const ownTemp = wh && !c.temperature && num(a.current_temperature) != null;
+    const waterFrom = ownTemp ? id : probe?.entity_id;
     const target = wh ? (num(a.temperature) ?? num(a.target_temp_high)) : null;
     const mode = wh ? (a.operation_mode ?? ent?.state) : null;
     const nmode = whNorm(mode);
@@ -135,6 +139,8 @@ export class WaterHeaterCard extends RcCard {
       sub: c.show_subtitle === false ? "" : [h.areas?.[dev?.area_id]?.name, dev?.model].filter(Boolean).join(" · "),
       unit,
       temp,
+      waterFrom,
+      waterId: probe?.entity_id || id,
       target,
       min: num(a.min_temp) ?? 30,
       max: num(a.max_temp) ?? 70,
@@ -300,16 +306,15 @@ export class WaterHeaterCard extends RcCard {
       ],
       mode: ["mode", "t_mode", m.modeLabel ? [m.modeLabel, ""] : null],
       tariff: ["tariff", "t_tariff", m.tariff ? [m.tariff, ""] : null],
-      water: ["water", "t_water", m.temp != null ? [this._fmt(m.temp, 0), m.unit] : null],
       inlet: ["water", "t_inlet", m.inlet != null ? [this._fmt(m.inlet, 0), m.inletUnit] : null],
       back: ["back", "t_back", m.awayEnd ? [this._date(m.awayEnd), ""] : null],
     };
     const order = {
-      heating: ["power", "energy", "mode", "tariff", "water"],
-      boost: ["power", "energy", "mode", "tariff", "water"],
-      ready: ["energy", "mode", "tariff", "inlet", "water"],
-      away: ["back", "energy", "mode", "water"],
-    }[m.state] || ["mode", "energy", "water", "tariff"];
+      heating: ["power", "energy", "mode", "tariff"],
+      boost: ["power", "energy", "mode", "tariff"],
+      ready: ["energy", "mode", "tariff", "inlet"],
+      away: ["back", "energy", "mode"],
+    }[m.state] || ["mode", "energy", "tariff"];
     return order
       .map((k) => all[k])
       .filter((t) => t[2])
@@ -359,7 +364,7 @@ export class WaterHeaterCard extends RcCard {
     const head = banner
       ? this._banner(
           m,
-          !m.none && ["heating", "ready", "boost"].includes(m.state) && m.temp != null ? `<div class="subt">${rcEsc(this._deg(m.temp))}</div>` : "",
+          "",
           night,
           m.none ? null : scene,
           "",
@@ -430,22 +435,19 @@ export class WaterHeaterCard extends RcCard {
   // Once read, the card is drawn again (`_loadSeq` changes its signature).
   _refresh(m) {
     const h = this._hass;
-    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn())) return;
+    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn() && m.temp == null)) return;
     const c = this._config;
     const now = new Date();
     const src = this._stripOn() ? this._heatSource(m) : null;
     // A PV-routed tank's grid / solar meters: they tell which heating outside the off-peak hours was solar.
     const split = src && c.tariff && m.ids.energy_solar && m.ids.energy_grid ? [m.ids.energy_solar, m.ids.energy_grid] : null;
-    const key = JSON.stringify([this._periodNow(), now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split]);
+    const key = JSON.stringify([this._periodNow(), now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split, m.waterFrom]);
     if (this._loading || (key === this._loadKey && Date.now() - this._loadedAt < WH_REFRESH)) return;
     this._loading = true;
     this._loadKey = key;
-    this._load = Promise.all([this._loadCost(now), this._loadStrip(now, src, split)])
-      .then(([cost, strip]) => {
-        this._cost = cost;
-        this._strip = strip;
-      })
-      .catch(() => {})
+    // Each reading on its own: one that fails keeps what it last read, and leaves the others alone.
+    const keep = (field, read) => read.then((value) => { this[field] = value; }).catch(() => {});
+    this._load = Promise.all([keep("_cost", this._loadCost(now)), keep("_strip", this._loadStrip(now, src, split)), keep("_water", this._loadWater(now, m.temp == null ? null : m.waterFrom))])
       .finally(() => {
         this._loading = false;
         this._loadedAt = Date.now();
@@ -573,6 +575,55 @@ export class WaterHeaterCard extends RcCard {
     return { start, runs, off, solar };
   }
 
+  // The water's temperature over the last 24 h: [share of the day, temperature], null where it was not known.
+  async _loadWater(now, id) {
+    if (!id) return null;
+    const own = id.startsWith("water_heater.");
+    const start = now.getTime() - 864e5;
+    const res = await this._hass.callWS({
+      type: "history/history_during_period",
+      start_time: new Date(start).toISOString(),
+      end_time: now.toISOString(),
+      entity_ids: [id],
+      minimal_response: !own,
+      no_attributes: !own,
+      significant_changes_only: false,
+    });
+    const rows = (res?.[id] || []).map((r) => [(r.lu ?? r.lc) * 1000, Number.parseFloat(own ? r.a?.current_temperature : r.s)]);
+    const points = [];
+    for (let i = 0, k = -1; i <= WH_CURVE; i++) {
+      const t = start + (864e5 * i) / WH_CURVE;
+      while (k + 1 < rows.length && rows[k + 1][0] <= t) k++;
+      points.push(k >= 0 && Number.isFinite(rows[k][1]) ? rows[k][1] : null);
+    }
+    return { id, points };
+  }
+
+  // The water's temperature: a tap opens its history; behind, its curve over the last 24 h with its extremes.
+  _waterHtml(m) {
+    if (m.temp == null) return "";
+    const known = this._water?.id === m.waterFrom ? this._water.points.filter((v) => v != null) : [];
+    let curve = "";
+    let range = "";
+    if (known.length > 1) {
+      const lo = Math.min(...known);
+      const hi = Math.max(...known);
+      // At least 5 degrees high: a tank that only loses one does not look like it swings
+      const span = Math.max(hi - lo, 5);
+      const y = (v) => (34 - ((v - (lo + hi) / 2) / span + 0.5) * 28).toFixed(1);
+      const runs = [];
+      this._water.points.forEach((v, i) => {
+        if (v == null) return;
+        if (i === 0 || this._water.points[i - 1] == null) runs.push([]);
+        runs.at(-1).push([((i * 100) / WH_CURVE).toFixed(2), y(v)]);
+      });
+      const path = (run) => run.map(([x, v], i) => `${i ? "L" : "M"}${x},${v}`).join("");
+      curve = `<svg class="wc" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><path class="wa" d="${runs.map((r) => `${path(r)}L${r.at(-1)[0]},36L${r[0][0]},36Z`).join("")}"/><path class="wl" d="${runs.map(path).join("")}"/></svg>`;
+      range = `<span class="wr">24 h · ${rcEsc(this._fmt(lo, 0) === this._fmt(hi, 0) ? this._deg(lo) : `${this._fmt(lo, 0)}–${this._deg(hi)}`)}</span>`;
+    }
+    return `<button class="xt wt act-water" data-k="water" title="${rcEsc(this._t("t_water"))}">${curve}<span class="xh">${whIcon(WH_SVG.water)}<span class="xl">${rcEsc(this._t("t_water"))}</span>${range}</span><span class="xv">${rcEsc(this._fmt(m.temp, 0))}<small>${rcEsc(m.unit)}</small></span></button>`;
+  }
+
   _money(v) {
     const h = this._hass;
     const currency = this._config.currency || h.config?.currency || "EUR";
@@ -674,7 +725,7 @@ export class WaterHeaterCard extends RcCard {
   _afterGrid() {
     const m = this._items;
     if (!m || m.none) return "";
-    return this._controls(m) + this._costHtml() + this._stripHtml();
+    return this._waterHtml(m) + this._controls(m) + this._costHtml() + this._stripHtml();
   }
 
   _controls(m) {
@@ -711,6 +762,7 @@ export class WaterHeaterCard extends RcCard {
         fn(ev);
       }, this._on);
     root.querySelector(".sc")?.addEventListener("click", () => rcMoreInfo(this, m.id), this._on);
+    on(".act-water", () => rcMoreInfo(this, m.waterId));
     // The cost's period: shown at once, its statistics read in the background.
     for (const b of root.querySelectorAll(".per") || []) {
       b.addEventListener("click", (ev) => {
@@ -780,6 +832,17 @@ export class WaterHeaterCard extends RcCard {
           color: color-mix(in srgb, var(--wh-solar) 60%, var(--primary-text-color, #212121)); }
     .xs svg { flex: none; width: 14px; height: 14px; color: var(--wh-solar); }
     .xs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* The water's temperature: a tile across the card, its 24 h curve at its foot. */
+    .wt { all: unset; box-sizing: border-box; position: relative; overflow: hidden; width: 100%; margin-top: 8px; cursor: pointer;
+          border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+          background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+    .wt:has(.wc) { min-height: 76px; }
+    .wt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .wt > .xh, .wt > .xv { position: relative; }
+    .wt .wr { margin-left: auto; font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; }
+    .wc { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 40px; pointer-events: none; }
+    .wc .wa { fill: var(--c); opacity: .12; }
+    .wc .wl { fill: none; stroke: var(--c); opacity: .5; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
     .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
     .pb, .gb, .seg button, .mseg button { all: unset; box-sizing: border-box; cursor: pointer; }
     /* No filled button (ha-* charter): an outline on a see-through face, the same height as before (border-box); the

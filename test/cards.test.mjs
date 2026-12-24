@@ -74,9 +74,10 @@ test("full card: header, illustration, tiles and controls while heating", () => 
   // The illustrated header: the state as the subtitle, the area and model as the title's tooltip, the bare tank in the
   // utility room (no second tank below), the panel's readings under it.
   assert.match(html, /class="banner"/);
-  // The state is the status pill right after the title, the temperature under it.
+  // The state is the status pill right after the title; the temperature is on the tank and on its own tile (#42).
   assert.match(html, /<div class="trow"><div class="title">[^<]*<\/div><span class="bpill" title="[^"]*" aria-label="[^"]*"><span class="bdot"><\/span><span class="bpt">Heating<\/span>/);
-  assert.match(html, /<div class="subt">54 °C<\/div>/);
+  assert.doesNotMatch(html, /class="subt"/);
+  assert.match(html, /class="xt wt act-water"[\s\S]*?Water<\/span>[\s\S]*?54<small>°C/);
   assert.match(html, /title="Utility room · Explorer v4"/);
   assert.match(html, /ha-icon icon="mdi:water-boiler"/);
   assert.match(html, /<g class="tank"/);
@@ -452,6 +453,49 @@ test("the roles are found again only when a state of the water heater's own devi
   assert.notEqual(card._memo.find.value, found);
 });
 
+// The water's temperature (#42): its tile, the 24 h curve behind it and what a tap opens.
+const curveHass = (rows) => {
+  const h = makeHass();
+  h.ws = [];
+  h.callWS = async (msg) => {
+    h.ws.push(msg);
+    return { [msg.entity_ids[0]]: rows };
+  };
+  return h;
+};
+const ago = (hours) => (Date.now() - hours * 3600e3) / 1000;
+
+test("water temperature: the curve of the water heater's own attribute, broken where it was not known", async () => {
+  const at = (t, hours) => ({ s: "auto", a: t == null ? {} : { current_temperature: t }, lu: ago(hours) });
+  const h = curveHass([at(44, 24), at(58, 12), at(null, 8), at(54, 4)]);
+  const card = make("water-heater-card", HEATER, h);
+  await card._load;
+  assert.equal(h.ws[0].no_attributes, false, "the temperature is an attribute");
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /class="wr">24 h · 44–58 °C</);
+  assert.equal((html.match(/class="wl" d="([^"]*)"/)[1].match(/M/g) || []).length, 2, "two runs, a hole between them");
+  assert.equal(card._items.waterId, "water_heater.explorer");
+});
+
+test("water temperature: the sensor of `temperature`, which a tap opens; no curve without a history", async () => {
+  const h = curveHass([{ s: "48", lu: ago(20) }, { s: "unavailable", lu: ago(2) }]);
+  h.states["sensor.probe"] = st("sensor.probe", "48", { unit_of_measurement: "°C", device_class: "temperature" });
+  const card = make("water-heater-card", { ...HEATER, temperature: "sensor.probe" }, h);
+  await card._load;
+  assert.deepEqual(json(h.ws[0].entity_ids), ["sensor.probe"]);
+  assert.equal(h.ws[0].no_attributes, true);
+  assert.equal(card._items.waterId, "sensor.probe");
+  assert.match(card.shadowRoot.innerHTML, /class="wr">24 h · 48 °C</);
+  const failing = curveHass([]);
+  failing.callWS = async () => {
+    throw new Error("no recorder");
+  };
+  const bare = make("water-heater-card", HEATER, failing);
+  await bare._load;
+  assert.match(bare.shadowRoot.innerHTML, /act-water/);
+  assert.doesNotMatch(bare.shadowRoot.innerHTML, /class="wc"/);
+});
+
 // Cost and heating (#107): the meters' long-term statistics and today's history, read through hass.callWS.
 const H = 3600 * 1000;
 const costHass = () => {
@@ -525,11 +569,12 @@ test("heating strip: today's spans on the off-peak hours, the part at the peak r
   assert.equal((html.match(/<i class="pk"/g) || []).length, 1);
   assert.equal((html.match(/<i class="hc"/g) || []).length, 1);
   assert.doesNotMatch(html, /<i class="so"/, "no solar without the tank's grid / solar meters");
-  // Without a tariff nor a meter, no strip and no reading; show_cost / show_timeline: false hide them.
-  const plain = make("water-heater-card", HEATER, costHass());
-  assert.equal(plain._load, undefined);
+  // Without a tariff nor a meter, no strip: the temperature alone is read; show_cost / show_timeline: false hide them.
+  const plainHass = costHass();
+  await make("water-heater-card", HEATER, plainHass)._load;
+  assert.deepEqual(plainHass.ws.map((m) => json(m.entity_ids)), [["water_heater.explorer"]]);
   const off = make("water-heater-card", { ...COST, show_cost: false, show_timeline: false }, costHass());
-  assert.equal(off._load, undefined);
+  await off._load;
   assert.doesNotMatch(off.shadowRoot.innerHTML, /class="tl"|class="cpm"/);
 });
 
