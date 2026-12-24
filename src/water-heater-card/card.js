@@ -306,7 +306,7 @@ export class WaterHeaterCard extends RcCard {
       ],
       mode: ["mode", "t_mode", m.modeLabel ? [m.modeLabel, ""] : null],
       tariff: ["tariff", "t_tariff", m.tariff ? [m.tariff, ""] : null],
-            inlet: ["water", "t_inlet", m.inlet != null ? [this._fmt(m.inlet, 0), m.inletUnit] : null],
+      inlet: ["water", "t_inlet", m.inlet != null ? [this._fmt(m.inlet, 0), m.inletUnit] : null],
       back: ["back", "t_back", m.awayEnd ? [this._date(m.awayEnd), ""] : null],
     };
     const order = {
