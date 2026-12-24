@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0 - 2026-12-24
+
+### Features
+
+- The header puts the tank first, almost twice as wide, with its temperature on a display and its hot water above the cold, in
+  front of a quiet bathroom.
+- What heats the water stands next to it, as large: the outdoor unit of a heat pump, or the solar panel of a PV-routed tank.
+
+### Fixes
+
+- The picture fades where the text begins, so that a long title or status stays readable over it.
+
 ## 1.6.0 - 2026-12-22
 
 ### Features
