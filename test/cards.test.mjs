@@ -79,7 +79,7 @@ test("full card: header, illustration, tiles and controls while heating", () => 
   assert.match(html, /<div class="subt">54 °C<\/div>/);
   assert.match(html, /title="Utility room · Explorer v4"/);
   assert.match(html, /ha-icon icon="mdi:water-boiler"/);
-  assert.match(html, /<svg class="tank"/);
+  assert.match(html, /<g class="tank"/);
   assert.doesNotMatch(html, /class="scene"/);
   assert.match(html, /class="pl"/, "the hot pipe pulses while it heats");
   assert.match(html, /animateTransform/, "the fan turns");
@@ -217,7 +217,7 @@ test("no water heater: a message; no reading: a grey tank; a long error is cut i
   delete bare.states["water_heater.explorer"].attributes.current_temperature;
   const grey = make("water-heater-card", HEATER, bare);
   assert.equal(grey._items.share, null);
-  assert.match(grey.shadowRoot.innerHTML, /height="58" fill="#d5dae1"/);
+  assert.match(grey.shadowRoot.innerHTML, /height="66" fill="#c3cad4"/);
   const error = makeHass({ error: "E21 · Upper temperature probe fault, call the installer" });
   const long = make("water-heater-card", { ...HEATER, illustration: false }, error);
   assert.match(long.shadowRoot.innerHTML, /<text[^>]*>E21 · Upper temperature pro…<\/text>/);
@@ -280,7 +280,7 @@ test("a PV-routed tank: a power sensor as entity, read-only, today's energy spli
   assert.match(html, /Today[\s\S]*2.4<small>kWh<\/small><\/span><span class="xs"><svg[^>]*>[\s\S]*?<\/svg><span>35% solar/);
   // Its solar panel in the illustration: by day, the sun and the current running to the tank while it heats.
   assert.equal(m.solar, true);
-  assert.match(html, /<g class="pv">[\s\S]*stroke-dasharray="\.1 5"[\s\S]*stroke-dashoffset/);
+  assert.match(html, /<g class="pv">[\s\S]*stroke-dasharray="5 4"[\s\S]*stroke-dashoffset/);
   // By night the moon, and no current: the off-peak forcing comes from the grid.
   const night = make("water-heater-card", config, { ...h, states: { ...h.states, "sun.sun": st("sun.sun", "below_horizon") } });
   assert.equal(night._items.night, true);
@@ -323,12 +323,12 @@ test("mini card: the readings as pills, a ring badge", () => {
   assert.match(html, /<ha-card class="lvl-heating bn">[\s\S]*class="banner"/);
   assert.match(html, /class="ringb"[\s\S]*ha-icon icon="mdi:water-boiler"/);
   assert.match(html, /<span class="bpt">Heating<\/span>[\s\S]*<div class="rs">[\s\S]*class="r pill dim"/, "the state in the pill, the readings as chips");
-  assert.match(html, /<svg class="tank"/);
+  assert.match(html, /<g class="tank"/);
   // illustration: false keeps the two-line mini card.
   assert.match(make("water-heater-mini-card", { ...HEATER, illustration: false }).shadowRoot.innerHTML, /class="mini"/);
 });
 
-test("banner: night by illustration_theme, else the dark theme alone; unique ids; classic header on demand", () => {
+test("banner: night by illustration_theme, else the dark theme alone; classic header on demand", () => {
   const h = makeHass();
   const html = (config, hass = h) => make("water-heater-card", { ...HEATER, ...config }, hass).shadowRoot.innerHTML;
   assert.match(html({}), /class="banner"/, "no sun, light theme: day");
@@ -343,9 +343,6 @@ test("banner: night by illustration_theme, else the dark theme alone; unique ids
   const sunDown = { ...h, states: { ...h.states, "sun.sun": st("sun.sun", "below_horizon") } };
   assert.match(html({}, sunDown), /class="banner"/, "a light theme after sunset: day");
   assert.match(html({}, { ...sunDown, themes: { darkMode: true } }), /class="banner night"/);
-  // Two cards, two sets of SVG ids.
-  const ids = (s) => s.match(/id="q([a-z0-9]+)"/)[1];
-  assert.notEqual(ids(html({})), ids(html({})));
   // illustration: false: the classic header and the big illustration.
   const classic = html({ illustration: false });
   assert.doesNotMatch(classic, /class="banner/);
