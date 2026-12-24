@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 - 2026-12-24
+
+### Features
+
+- The header shows the bathroom of the other ha-* cards behind the tank, with its wall and its floor.
+
 ## 1.7.0 - 2026-12-24
 
 ### Features

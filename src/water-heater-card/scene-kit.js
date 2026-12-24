@@ -89,7 +89,7 @@ export const screwSvg = (x, y, r = 1.5) =>
 
 // Wall and floor, by day and by night.
 export const WALLS = {
-  main: ["#e2f0f3", "#1f2c33", "#b4bec8", "#46505c"],
+  main: ["#ddf1f4", "#1a2d35", "#b4bec8", "#46505c"],
 };
 
 // The tiled wall of any width: the scene stands on its right edge (x 456), the tiles repeat to the left.

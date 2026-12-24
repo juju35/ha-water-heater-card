@@ -73,7 +73,7 @@ export const heaterScene = (k, look) => {
   const heats = state === "heating" || state === "boost";
   const light = heats ? glowSvg(352, 40, 115, HEAT, 0.55, 80) : "";
   const tank = `<g class="tank">${tankSvg(k, look)}</g>`;
-  if (!heatPump && !solar) return decorSvg(k, "bathroom", 4, undefined, [356, 38, 50, 46]) + placed(light + tank);
+  if (!heatPump && !solar) return decorSvg(k, "bathroom") + placed(light + tank);
   const fed = heats && !moon;
   const run = fed && loop ? animate('attributeName="stroke-dashoffset" from="9" to="0"', loop / 3) : "";
   const wire = (d) => `<path d="${d}" fill="none" stroke="${fed ? "#ffb300" : "#8d98a6"}" stroke-width="${fed ? 4 : 3}" stroke-linecap="round"${fed ? ' stroke-dasharray="5 4"' : ""}>${run}</path>`;
