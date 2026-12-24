@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0 - 2026-12-24
+
+### Features
+- **Water temperature**: a tile across the card with the temperature, its curve over the last 24 h and its extremes; a tap opens the history of its sensor (the water heater when it has none) (#42).
+- The temperature is no longer repeated under the title: it is on the tank and on its tile.
+
+### Fixes
+- A reading of the recorder that fails no longer hides the others (cost, today's heating).
+
 ## 1.8.0 - 2026-12-24
 
 ### Features

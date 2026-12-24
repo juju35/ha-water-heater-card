@@ -20,7 +20,30 @@ export const COST_CONFIG = { energy_meter: "sensor.tank_energy", water_meter: "s
 // before (16 days with hot water and 4 standby days, 58 kWh and 3.6 m³ this month), and today's history from midnight:
 // heating 02:10 → 04:05 and 13:40 → 14:20 at off-peak, 18:05 → 18:20 at the peak rate; off-peak 01:30 → 07:30 and
 // 12:30 → 14:30. The same picture whatever the day.
-export const COST_WS = `window.__ws = async (msg) => {
+// The water's temperature over the last 24 h, ending on the temperature shown: two showers, three reheats. The other
+// histories are refused, as without a recorder.
+const CURVE = `window.__curve = async (msg) => {
+  await new Promise((done) => setTimeout(done)); // Once the card is on the page
+  const id = msg.entity_ids[0];
+  const s = document.querySelector("#root").firstElementChild._hass.states[id];
+  const own = id.startsWith("water_heater.");
+  const end = Number(own ? s.attributes.current_temperature : s.state);
+  const rise = (h, from, by, pace) => (h > from ? by * (1 - Math.exp(-(h - from) / pace)) : 0);
+  const at = (h) => 52 - 0.42 * h + rise(h, 5, 13, 0.9) - rise(h, 7.2, 4.2, 0.5) + rise(h, 13, 6, 0.7) - rise(h, 19.6, 5, 0.5) + rise(h, 21, 8.5, 0.7);
+  const now = Date.now() / 1000;
+  return { [id]: [...Array(97)].map((_, i) => {
+    const t = Math.round((end + at(i / 4) - at(24)) * 10) / 10;
+    return { lu: now - (96 - i) * 900 - 1, s: own ? "eco" : String(t), a: { current_temperature: t } };
+  }) };
+};`;
+export const CURVE_WS = `${CURVE}
+window.__ws = async (msg) => {
+  if (!/temperature|^water_heater/.test(msg.entity_ids?.[0])) throw new Error("no recorder");
+  return window.__curve(msg);
+};`;
+
+export const COST_WS = `${CURVE}
+window.__ws = async (msg) => {
   const now = new Date();
   const H = 3600e3, D = 24 * H;
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
@@ -31,6 +54,7 @@ export const COST_WS = `window.__ws = async (msg) => {
     const rows = [...days(before, 26, 4, 2.6, 0.15), ...days(month, 16, 4, 3.425, 0.225)];
     return { "sensor.tank_energy": rows.map((r) => ({ start: r.start, change: r.e })), "sensor.hot_water": rows.map((r) => ({ start: r.start, change: r.w })) };
   }
+  if (/temperature|^water_heater/.test(msg.entity_ids[0])) return window.__curve(msg);
   const at = (h, m = 0) => (midnight + h * H + m * 60e3) / 1000;
   return {
     "sensor.explorer_power": [{ s: "0", lu: at(0) }, { s: "620", lu: at(2, 10) }, { s: "0", lu: at(4, 5) }, { s: "620", lu: at(13, 40) }, { s: "0", lu: at(14, 20) }, { s: "620", lu: at(18, 5) }, { s: "0", lu: at(18, 20) }],
