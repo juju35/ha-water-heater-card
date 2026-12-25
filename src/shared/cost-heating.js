@@ -4,6 +4,8 @@
 import { whNorm } from "./water-heater.js";
 
 export const WH_PERIODS = ["day", "week", "month", "year"];
+// The days of the week, the month and the year with `period_mode: rolling` (#45).
+export const WH_ROLLING_DAYS = { week: 7, month: 30, year: 365 };
 // How often the statistics and the history are read again (ms).
 export const WH_REFRESH = 5 * 60 * 1000;
 // The points of the 24 h temperature curve.
@@ -14,8 +16,11 @@ export const WH_METER_LAG = 2 * 60 * 1000;
 export const WH_STANDBY_M3 = 0.001;
 
 // The start of the period holding `now`, and of the one before. `monday`: weeks start on Monday (else Sunday).
-export const whPeriodStart = (period, now, monday = true) => {
+// `rolling`: the week, the month and the year are the last 7, 30 and 365 days, today included.
+export const whPeriodStart = (period, now, monday = true, rolling = false) => {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = rolling ? WH_ROLLING_DAYS[period] : 0;
+  if (days) return [days - 1, 2 * days - 1].map((n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n));
   if (period === "day") return [d, new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)];
   if (period === "week") {
     const back = (d.getDay() + (monday ? 6 : 7)) % 7;
