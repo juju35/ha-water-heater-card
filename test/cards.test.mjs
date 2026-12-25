@@ -739,3 +739,12 @@ test("energy sensor: yesterday's is never today's, whatever the words around", a
   assert.equal(await named("Énergie du jour"), "Today");
   assert.equal(await named("Consommation journalière"), "Today");
 });
+
+test("error: EMS-ESP's last error counts while it lasts, not once it is over", () => {
+  const state = (error) => make("water-heater-card", HEATER, makeHass({ error }))._items;
+  for (const over of ["--(5136) 14.08.2026 12:05 - 14.08.2026 12:06", "A01(5040) 03.02.2026 07:10 (12 min)"]) {
+    assert.notEqual(state(over).state, "error", over);
+    assert.equal(state(over).error, null, over);
+  }
+  for (const open of ["A01(5136) 14.08.2026 12:05 - now", "A01(5040) 03.02.2026 07:10 (0 min)", "A01(5040)", "E21 probe fault"]) assert.equal(state(open).state, "error", open);
+});

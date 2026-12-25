@@ -57,6 +57,10 @@ export const whHeaters = (hass) => {
   return [...heaters, ...ids.filter(relay)];
 };
 
+// A "last error" that is over, as EMS-ESP writes it: "A01(5136) 14.08.2026 12:05 - 14.08.2026 12:06", or its length,
+// "… 12:05 (12 min)". One still there ends in "- now".
+export const WH_FAULT_OVER = /\d{1,2}:\d{2}\s*(-\s*\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}|\([1-9]\d*\s*min\))\s*$/;
+
 // An energy sensor counting today, by name; and one of the day before, which is never today's ("yesterday" holds "day").
 export const WH_DAILY = /today|daily|heute|oggi|hoy|aujourd|journ|(^|[^a-zà-ÿ])(day|jour)([^a-zà-ÿ]|$)/i;
 export const WH_YESTERDAY = /(^|[^a-zà-ÿ])(yesterday|hier|gestern|ieri|ayer)([^a-zà-ÿ]|$)/i;
