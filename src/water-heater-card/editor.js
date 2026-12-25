@@ -25,6 +25,10 @@ export const whSchema = (booleans) => (lang) => [
         name: "cost_period",
         selector: { select: { mode: "dropdown", options: WH_PERIODS.map((value) => ({ value, label: rcT(WH_I18N, lang, `p_${value}`) })) } },
       },
+      {
+        name: "period_mode",
+        selector: { select: { mode: "dropdown", options: ["calendar", "rolling"].map((value) => ({ value, label: rcT(WH_I18N, lang, `ed_period_${value}`) })) } },
+      },
       ...rcBooleans("show_cost", "show_timeline"),
     ],
   },

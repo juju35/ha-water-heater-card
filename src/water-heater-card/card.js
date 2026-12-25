@@ -7,7 +7,7 @@ import { WH_SVG, whIcon, whModeIcon, whPlacePill } from "./banner.js";
 export class WaterHeaterCard extends RcCard {
   static tag = "water-heater-card";
   static i18n = WH_I18N;
-  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_scene: true, animations: true, show_controls: true, show_cost: true, show_timeline: true, cost_period: "month" };
+  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_scene: true, animations: true, show_controls: true, show_cost: true, show_timeline: true, cost_period: "month", period_mode: "calendar" };
 
   // The most likely water heater of the home.
   static getStubConfig(hass) {
@@ -127,6 +127,11 @@ export class WaterHeaterCard extends RcCard {
     const eSolar = whKwh(st("energy_solar"));
     const eSplit = eGrid != null || eSolar != null;
     const eTotal = eSplit ? (eGrid || 0) + (eSolar || 0) : null;
+    const daily = eSplit || (!!energySt && WH_DAILY.test(whLabel(h, energySt.entity_id)));
+    // Any other energy sensor may count since its installation (#45): today's share is read from the statistics, of the
+    // cost's meter first so that both say the same, else of the sensor. Without statistics, the sensor's own value.
+    const todayIds = energySt && !daily ? [...new Set([!c.entities?.energy && c.energy_meter, energySt.entity_id].filter(Boolean))] : [];
+    const read = this._today?.key === todayIds.join() && this._today.day === whPeriodStart("day", new Date())[0].getTime() ? this._today : null;
     const modes = (wh ? a.operation_list || [] : []).filter((x) => whNorm(x) !== "off" && !WH_AWAY.test(whNorm(x)));
     return {
       id,
@@ -149,8 +154,10 @@ export class WaterHeaterCard extends RcCard {
       modeLabel: mode && nmode !== "off" ? this._modeLabel(ent, mode) : null,
       modes: modes.slice(0, 4).map((x) => ({ value: x, label: this._modeLabel(ent, x), icon: whModeIcon(x) })),
       watts,
-      energy: eSplit ? eTotal : whKwh(energySt),
-      today: eSplit || (!!energySt && /today|daily|day|jour|heute|oggi|hoy/i.test(whLabel(h, energySt.entity_id))),
+      energy: eSplit ? eTotal : (read?.kwh ?? whKwh(energySt)),
+      energyWait: todayIds.length > 0 && !read && typeof h.callWS === "function",
+      todayIds,
+      today: daily || read?.kwh != null,
       solarShare: eSplit && eTotal > 0 ? (eSolar || 0) / eTotal : null,
       // A PV-routed tank (a power sensor as its entity, or a solar energy): drawn with its panel; by night, the moon.
       solar: entIsSensor || !!e.energy_solar,
@@ -301,8 +308,8 @@ export class WaterHeaterCard extends RcCard {
       power: ["power", "t_power", m.watts != null && m.watts > 0 ? [this._fmt(m.watts / 1000, 1), "kW"] : null],
       energy: [
         "energy",
-        m.today ? "t_today" : "t_energy",
-        m.energy != null ? [this._fmt(m.energy, m.energy >= 100 ? 0 : 1), "kWh", m.solarShare != null ? this._t("solar_share", { n: this._fmt(m.solarShare * 100, 0) }) : null] : null,
+        m.today || m.energyWait ? "t_today" : "t_energy",
+        m.energyWait ? ["…", ""] : m.energy != null ? [this._fmt(m.energy, m.energy >= 100 ? 0 : 1), "kWh", m.solarShare != null ? this._t("solar_share", { n: this._fmt(m.solarShare * 100, 0) }) : null] : null,
       ],
       mode: ["mode", "t_mode", m.modeLabel ? [m.modeLabel, ""] : null],
       tariff: ["tariff", "t_tariff", m.tariff ? [m.tariff, ""] : null],
@@ -411,6 +418,17 @@ export class WaterHeaterCard extends RcCard {
     return WH_PERIODS.includes(p) ? p : "month";
   }
 
+  // `period_mode: rolling` (#45): the last 7, 30 and 365 days instead of this week, month and year.
+  _rolling() {
+    return this._config.period_mode === "rolling";
+  }
+
+  // A period's tab: its name, or its days when rolling.
+  _periodLabel(p) {
+    const days = this._rolling() ? WH_ROLLING_DAYS[p] : 0;
+    return days ? this._tn("day", days) : this._t(`p_${p}`);
+  }
+
   // A price: the number set, else its entity's state.
   _price(num, id) {
     if (num != null && num !== "" && Number.isFinite(Number(num))) return Number(num);
@@ -435,25 +453,52 @@ export class WaterHeaterCard extends RcCard {
   // Once read, the card is drawn again (`_loadSeq` changes its signature).
   _refresh(m) {
     const h = this._hass;
-    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn() && m.temp == null)) return;
+    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn() && m.temp == null && !m.todayIds.length)) return;
     const c = this._config;
     const now = new Date();
     const src = this._stripOn() ? this._heatSource(m) : null;
     // A PV-routed tank's grid / solar meters: they tell which heating outside the off-peak hours was solar.
     const split = src && c.tariff && m.ids.energy_solar && m.ids.energy_grid ? [m.ids.energy_solar, m.ids.energy_grid] : null;
-    const key = JSON.stringify([this._periodNow(), now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split, m.waterFrom]);
+    const key = JSON.stringify([this._periodNow(), this._rolling(), m.todayIds, now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split, m.waterFrom]);
     if (this._loading || (key === this._loadKey && Date.now() - this._loadedAt < WH_REFRESH)) return;
     this._loading = true;
     this._loadKey = key;
     // Each reading on its own: one that fails keeps what it last read, and leaves the others alone.
     const keep = (field, read) => read.then((value) => { this[field] = value; }).catch(() => {});
-    this._load = Promise.all([keep("_cost", this._loadCost(now)), keep("_strip", this._loadStrip(now, src, split)), keep("_water", this._loadWater(now, m.temp == null ? null : m.waterFrom))])
+    this._load = Promise.all([keep("_cost", this._loadCost(now)), keep("_strip", this._loadStrip(now, src, split)), keep("_water", this._loadWater(now, m.temp == null ? null : m.waterFrom)), this._readToday(now, m.todayIds)])
       .finally(() => {
         this._loading = false;
         this._loadedAt = Date.now();
         this._loadSeq = (this._loadSeq || 0) + 1;
         this._render();
       });
+  }
+
+  // Today's kWh of an energy sensor that is not a daily one, from the first of `ids` with statistics; null when none has.
+  // Yesterday is asked for too: a sensor with statistics but nothing yet today used 0 kWh. A failed reading keeps
+  // today's last one.
+  async _readToday(now, ids) {
+    if (!ids.length) return;
+    const key = ids.join();
+    const [start, prev] = whPeriodStart("day", now);
+    const day = start.getTime();
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: prev.toISOString(),
+        end_time: now.toISOString(),
+        statistic_ids: ids,
+        period: "day",
+        types: ["change"],
+        units: { energy: "kWh" },
+      });
+      const rows = ids.map((id) => (res?.[id] || []).filter((r) => Number.isFinite(r.change))).find((list) => list.length) || [];
+      const at = (r) => (typeof r.start === "number" ? r.start : Date.parse(r.start));
+      const kwh = rows.filter((r) => at(r) >= day).reduce((sum, r) => sum + Math.max(0, r.change), 0);
+      this._today = { key, day, kwh: rows.length ? kwh : null };
+    } catch {
+      if (this._today?.key !== key || this._today.day !== day) this._today = { key, day, kwh: null };
+    }
   }
 
   _dualRate() {
@@ -512,7 +557,8 @@ export class WaterHeaterCard extends RcCard {
     const c = this._config;
     const h = this._hass;
     const period = this._periodNow();
-    const [start, prev] = whPeriodStart(period, now, h.locale?.first_weekday !== "sunday");
+    const rolling = this._rolling();
+    const [start, prev] = whPeriodStart(period, now, h.locale?.first_weekday !== "sunday", rolling);
     const pe = c.energy_price == null ? c.energy_price_entity : null;
     const pw = c.water_price == null ? c.water_price_entity : null;
     const res = await h.callWS({
@@ -539,7 +585,7 @@ export class WaterHeaterCard extends RcCard {
     put(pw, "pw", "mean");
     if (this._dualRate()) await this._splitPrices(days, prev, now).catch(() => {});
     const rows = [...days.values()];
-    return { period, cur: rows.filter((r) => r.t >= start.getTime()), prev: rows.filter((r) => r.t < start.getTime()) };
+    return { period, rolling, cur: rows.filter((r) => r.t >= start.getTime()), prev: rows.filter((r) => r.t < start.getTime()) };
   }
 
   // Today's heating spans and off-peak spans (ms), from midnight; with a PV-routed tank's [solar, grid] meters, the
@@ -650,10 +696,10 @@ export class WaterHeaterCard extends RcCard {
     if (!this._costOn()) return "";
     const c = this._config;
     const p = this._periodNow();
-    const tabs = WH_PERIODS.map((x) => `<button class="per${x === p ? " on" : ""}" data-p="${x}" data-k="per-${x}" aria-pressed="${x === p}">${rcEsc(this._t(`p_${x}`))}</button>`).join("");
+    const tabs = WH_PERIODS.map((x) => `<button class="per${x === p ? " on" : ""}" data-p="${x}" data-k="per-${x}" aria-pressed="${x === p}">${rcEsc(this._periodLabel(x))}</button>`).join("");
     const head = `<div class="csh"><span class="cst">${rcEsc(this._t("cost"))}</span><span class="mseg pseg" role="group" aria-label="${rcEsc(this._t("cost"))}">${tabs}</span></div>`;
     const d = this._cost;
-    if (!d || d.period !== p) return `${head}<div class="none cwait">…</div>`;
+    if (!d || d.period !== p || d.rolling !== this._rolling()) return `${head}<div class="none cwait">…</div>`;
     const priceFor = (rows) => {
       if (!this._dualRate()) return this._price(c.energy_price, c.energy_price_entity);
       return rows.some((r) => r.e > 0 && r.pe == null) ? this._price(c.energy_price) : 0;
