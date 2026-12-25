@@ -95,7 +95,7 @@ export class WaterHeaterCard extends RcCard {
     const heating =
       heatSt && !rcUnavailable(heatSt) ? heatSt.state === "on" : watts != null ? watts > 50 : !wh ? ent?.state === "on" : temp != null && target != null && temp < target - 3;
     const errSt = st("error");
-    const errOn = errSt && !rcUnavailable(errSt) && (errSt.entity_id.startsWith("binary_sensor.") ? errSt.state === "on" : !/^(no_?error|none|ok|0|false|off|no_?fault|aucun|normal|keine?)$/.test(whNorm(errSt.state)) && !!errSt.state);
+    const errOn = errSt && !rcUnavailable(errSt) && (errSt.entity_id.startsWith("binary_sensor.") ? errSt.state === "on" : !/^(no_?error|none|ok|0|false|off|no_?fault|aucun|normal|keine?)$/.test(whNorm(errSt.state)) && !WH_FAULT_OVER.test(errSt.state) && !!errSt.state);
     const away = a.away_mode === "on" || on("away") || WH_AWAY.test(nmode);
     const boost = WH_BOOST.test(nmode) || on("boost");
     let state;

@@ -8,6 +8,7 @@
 ### Fixes
 - The energy tile of a counter that runs since its installation tells today's energy, from its long-term statistics, instead of its total: the one of `energy_meter` when set, as the Day tab of the cost. A daily sensor of the device and `entities.energy` still come first (#45).
 - A sensor of yesterday's energy is no longer taken for today's.
+- A past fault that EMS-ESP keeps as its last error, with its end or its length, no longer shows the water heater in error.
 
 ## 1.9.0 - 2026-12-24
 
