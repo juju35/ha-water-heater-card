@@ -127,11 +127,11 @@ export class WaterHeaterCard extends RcCard {
     const eSolar = whKwh(st("energy_solar"));
     const eSplit = eGrid != null || eSolar != null;
     const eTotal = eSplit ? (eGrid || 0) + (eSolar || 0) : null;
-    const daily = eSplit || (!!energySt && /today|daily|day|jour|heute|oggi|hoy/i.test(whLabel(h, energySt.entity_id)));
+    const daily = eSplit || (!!energySt && WH_DAILY.test(whLabel(h, energySt.entity_id)));
     // Any other energy sensor may count since its installation (#45): today's share is read from the statistics, of the
-    // cost's meter first so that both say the same. Without statistics, the sensor's own value.
-    const todayId = energySt && !daily ? c.entities?.energy || c.energy_meter || energySt.entity_id : null;
-    const read = todayId && this._today?.id === todayId ? this._today : null;
+    // cost's meter first so that both say the same, else of the sensor. Without statistics, the sensor's own value.
+    const todayIds = energySt && !daily ? [...new Set([!c.entities?.energy && c.energy_meter, energySt.entity_id].filter(Boolean))] : [];
+    const read = this._today?.key === todayIds.join() && this._today.day === whPeriodStart("day", new Date())[0].getTime() ? this._today : null;
     const modes = (wh ? a.operation_list || [] : []).filter((x) => whNorm(x) !== "off" && !WH_AWAY.test(whNorm(x)));
     return {
       id,
@@ -155,8 +155,8 @@ export class WaterHeaterCard extends RcCard {
       modes: modes.slice(0, 4).map((x) => ({ value: x, label: this._modeLabel(ent, x), icon: whModeIcon(x) })),
       watts,
       energy: eSplit ? eTotal : (read?.kwh ?? whKwh(energySt)),
-      energyWait: !!todayId && !read && typeof h.callWS === "function",
-      todayId,
+      energyWait: todayIds.length > 0 && !read && typeof h.callWS === "function",
+      todayIds,
       today: daily || read?.kwh != null,
       solarShare: eSplit && eTotal > 0 ? (eSolar || 0) / eTotal : null,
       // A PV-routed tank (a power sensor as its entity, or a solar energy): drawn with its panel; by night, the moon.
@@ -453,19 +453,19 @@ export class WaterHeaterCard extends RcCard {
   // Once read, the card is drawn again (`_loadSeq` changes its signature).
   _refresh(m) {
     const h = this._hass;
-    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn() && m.temp == null && !m.todayId)) return;
+    if (typeof h.callWS !== "function" || (!this._costOn() && !this._stripOn() && m.temp == null && !m.todayIds.length)) return;
     const c = this._config;
     const now = new Date();
     const src = this._stripOn() ? this._heatSource(m) : null;
     // A PV-routed tank's grid / solar meters: they tell which heating outside the off-peak hours was solar.
     const split = src && c.tariff && m.ids.energy_solar && m.ids.energy_grid ? [m.ids.energy_solar, m.ids.energy_grid] : null;
-    const key = JSON.stringify([this._periodNow(), this._rolling(), m.todayId, now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split, m.waterFrom]);
+    const key = JSON.stringify([this._periodNow(), this._rolling(), m.todayIds, now.toDateString(), c.energy_meter, c.water_meter, c.energy_price_peak, c.energy_price_off_peak, c.energy_price, c.energy_price_entity, c.water_price, c.water_price_entity, c.tariff, src?.[0], split, m.waterFrom]);
     if (this._loading || (key === this._loadKey && Date.now() - this._loadedAt < WH_REFRESH)) return;
     this._loading = true;
     this._loadKey = key;
     // Each reading on its own: one that fails keeps what it last read, and leaves the others alone.
     const keep = (field, read) => read.then((value) => { this[field] = value; }).catch(() => {});
-    this._load = Promise.all([keep("_cost", this._loadCost(now)), keep("_strip", this._loadStrip(now, src, split)), keep("_water", this._loadWater(now, m.temp == null ? null : m.waterFrom)), this._readToday(now, m.todayId)])
+    this._load = Promise.all([keep("_cost", this._loadCost(now)), keep("_strip", this._loadStrip(now, src, split)), keep("_water", this._loadWater(now, m.temp == null ? null : m.waterFrom)), this._readToday(now, m.todayIds)])
       .finally(() => {
         this._loading = false;
         this._loadedAt = Date.now();
@@ -474,10 +474,12 @@ export class WaterHeaterCard extends RcCard {
       });
   }
 
-  // Today's kWh of an energy sensor that is not a daily one, from its statistics; null when it has none. Yesterday is
-  // asked for too: a sensor with statistics but nothing yet today used 0 kWh. A failed reading keeps today's last one.
-  async _readToday(now, id) {
-    if (!id) return;
+  // Today's kWh of an energy sensor that is not a daily one, from the first of `ids` with statistics; null when none has.
+  // Yesterday is asked for too: a sensor with statistics but nothing yet today used 0 kWh. A failed reading keeps
+  // today's last one.
+  async _readToday(now, ids) {
+    if (!ids.length) return;
+    const key = ids.join();
     const [start, prev] = whPeriodStart("day", now);
     const day = start.getTime();
     try {
@@ -485,17 +487,17 @@ export class WaterHeaterCard extends RcCard {
         type: "recorder/statistics_during_period",
         start_time: prev.toISOString(),
         end_time: now.toISOString(),
-        statistic_ids: [id],
+        statistic_ids: ids,
         period: "day",
         types: ["change"],
         units: { energy: "kWh" },
       });
-      const rows = (res?.[id] || []).filter((r) => Number.isFinite(r.change));
+      const rows = ids.map((id) => (res?.[id] || []).filter((r) => Number.isFinite(r.change))).find((list) => list.length) || [];
       const at = (r) => (typeof r.start === "number" ? r.start : Date.parse(r.start));
       const kwh = rows.filter((r) => at(r) >= day).reduce((sum, r) => sum + Math.max(0, r.change), 0);
-      this._today = { id, day, kwh: rows.length ? kwh : null };
+      this._today = { key, day, kwh: rows.length ? kwh : null };
     } catch {
-      if (this._today?.id !== id || this._today.day !== day) this._today = { id, day, kwh: null };
+      if (this._today?.key !== key || this._today.day !== day) this._today = { key, day, kwh: null };
     }
   }
 

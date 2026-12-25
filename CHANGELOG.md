@@ -6,7 +6,8 @@
 - `period_mode: rolling` turns the Week, Month and Year tabs of the cost into the last 7, 30 and 365 days, today included, against the same number of days before (#45).
 
 ### Fixes
-- The energy tile always tells today's energy when the sensor has long-term statistics: a counter that runs since its installation showed its total. With `energy_meter`, the tile and the Day tab of the cost read the same meter (#45).
+- The energy tile of a counter that runs since its installation tells today's energy, from its long-term statistics, instead of its total: the one of `energy_meter` when set, as the Day tab of the cost. A daily sensor of the device and `entities.energy` still come first (#45).
+- A sensor of yesterday's energy is no longer taken for today's.
 
 ## 1.9.0 - 2026-12-24
 

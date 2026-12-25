@@ -709,3 +709,33 @@ test("period_mode: rolling reads the last 7, 30 and 365 days, today included", a
   const ask = h.ws.find((m) => m.type === "recorder/statistics_during_period");
   assert.equal(Date.parse(ask.start_time), midnightOf(59));
 });
+
+test("energy tile: a meter without statistics leaves the device's counter; yesterday's value is not today's", async () => {
+  const stats = { "sensor.explorer_total": [{ start: midnightOf(), change: 4 }] };
+  const h = counterHass(stats);
+  const card = make("water-heater-card", { ...HEATER, energy_meter: "sensor.tank_energy" }, h);
+  await card._load;
+  assert.deepEqual(json(energyTile(card)), ["Today", "4.0"]);
+  // Past midnight: the value read the day before waits for the new one.
+  card._today.day = midnightOf(1);
+  card._loadSeq++;
+  card._render();
+  assert.deepEqual(json(energyTile(card)), ["Today", "…"]);
+});
+
+test("energy sensor: yesterday's is never today's, whatever the words around", async () => {
+  const named = async (friendly_name, stats = {}) => {
+    const h = counterHass(stats);
+    h.states["sensor.explorer_total"].attributes.friendly_name = friendly_name;
+    const card = make("water-heater-card", HEATER, h);
+    await card._load;
+    return energyTile(card)?.[0];
+  };
+  assert.equal(await named("Energy yesterday"), undefined);
+  assert.equal(await named("Énergie hier"), undefined);
+  assert.equal(await named("Holiday home energy"), "Energy");
+  assert.equal(await named("Énergie séjour"), "Energy");
+  assert.equal(await named("Energy per day"), "Today");
+  assert.equal(await named("Énergie du jour"), "Today");
+  assert.equal(await named("Consommation journalière"), "Today");
+});

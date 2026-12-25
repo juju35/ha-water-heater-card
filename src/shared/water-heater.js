@@ -57,6 +57,10 @@ export const whHeaters = (hass) => {
   return [...heaters, ...ids.filter(relay)];
 };
 
+// An energy sensor counting today, by name; and one of the day before, which is never today's ("yesterday" holds "day").
+export const WH_DAILY = /today|daily|heute|oggi|hoy|aujourd|journ|(^|[^a-zà-ÿ])(day|jour)([^a-zà-ÿ]|$)/i;
+export const WH_YESTERDAY = /(^|[^a-zà-ÿ])(yesterday|hier|gestern|ieri|ayer)([^a-zà-ÿ]|$)/i;
+
 // The entity of each role on the water heater's device: temperature (the water's), inlet (the cold water's), level
 // (hot water in %), litres (hot water at 40 °C), showers, power, energy, heating (the element or the heat pump running),
 // boost, away (switches), away_end (the end of an absence), error.
@@ -87,8 +91,8 @@ export const whFind = (hass, entity, overrides = {}) => {
   r.litres = pick((id) => dom(id) === "sensor" && ["L", "l"].includes(unit(id)) && num(id), (id) => named(id, HOT));
   r.showers = pick((id) => dom(id) === "sensor" && num(id) && named(id, /shower|douche|dusch|doccia|ducha/i));
   r.power = pick((id) => dom(id) === "sensor" && dc(id) === "power");
-  const energy = ids.filter((id) => id !== entity && dom(id) === "sensor" && dc(id) === "energy" && st(id));
-  r.energy = energy.find((id) => named(id, /today|daily|day|jour|heute|oggi|hoy/i)) || energy[0];
+  const energy = ids.filter((id) => id !== entity && dom(id) === "sensor" && dc(id) === "energy" && st(id) && !named(id, WH_YESTERDAY));
+  r.energy = energy.find((id) => named(id, WH_DAILY)) || energy[0];
   // PV-routed tanks: the grid (off-peak forcing) and the solar surplus split of today's energy, by name.
   r.energy_solar = energy.find((id) => named(id, /solar|solaire|\bpv\b|surplus|photovolta|routed|divert/i));
   r.energy_grid = energy.find((id) => id !== r.energy_solar && named(id, /grid|r[ée]seau|network|mains|import|forc|hc\b|heures?.?creuses/i));
