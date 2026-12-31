@@ -12,6 +12,9 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-water-heater-card/main/images/icon.svg" alt="Water Heater Card" width="120"></p>
 
+<p align="center">💛 <b>Free and open source.</b> Support my work with a coffee or a <a href="https://github.com/juju35/ha-water-heater-card">star on GitHub ⭐</a><br>
+<a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="36"></a></p>
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/juju35/ha-water-heater-card/main/images/atlantic.svg" alt="Atlantic" height="22">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-water-heater-card/main/images/thermor.svg" alt="Thermor" height="14">&nbsp;&nbsp;
