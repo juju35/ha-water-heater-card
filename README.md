@@ -190,7 +190,7 @@ entities:
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `show_scene` | boolean | `true` | The illustration (under the banner: its readings panel) |
-| `animations` | boolean | `true` | Bubbles, glowing element, turning fan |
+| `animations` | boolean | `true` | Bubbles, glowing element, turning fan. `false` stops everything that moves in this card, its transitions too |
 | `show_controls` | boolean | `true` | Modes, boost, away, target, heat now / stop |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `entities` | map | | Advanced (YAML): the entity of a role, over the discovery — `temperature`, `inlet`, `level`, `litres`, `showers`, `power`, `energy`, `energy_grid`, `energy_solar`, `heating`, `boost`, `away`, `away_end`, `error` (`boost` and `away` can be a `switch` or an `input_boolean`) |
